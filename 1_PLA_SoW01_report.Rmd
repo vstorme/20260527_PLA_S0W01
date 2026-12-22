@@ -1,0 +1,598 @@
+---
+title: "20260527_PLA_SoW01_IO"
+author: "Veronique Storme"
+date: "`r Sys.Date()`"
+output: 
+  flexdashboard::flex_dashboard:
+    mathjax: default
+    logo: "VIB_AgroInc_neg_48px_Julie.png" 
+    vertical_layout: scroll
+    orientation: rows
+    theme: spacelab
+    highlight: kate
+    self_contained: true
+editor_options: 
+  chunk_output_type: console
+---
+
+<!-- pay attention to the indentation in the yaml, when incorrect, messes up the layout -->
+  
+<style>
+  
+/* Tab active state */
+.nav-tabs > li.active > a {
+    background-color: #6a89a7 !important; /* Active tab color */
+      color: #ffffff !important;           /* Active tab text */
+}
+  
+/* Teal rounded card centered and narrow, using plain Rmd fenced divs */
+.tealbox {
+  background-color: #b2e2e3;
+  margin: 0 auto;            /* center horizontally */
+  text-align: justify;
+  width: 75%;
+  max-width: 1200px;          /* optional: cap the width on large screens */
+  border-radius: 25px;
+  padding: 20px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Make it friendlier on small screens */
+@media (max-width: 992px) {
+  .tealbox { width: 80%; }
+}
+@media (max-width: 576px) {
+  .tealbox { width: 100%; border-radius: 16px; padding: 16px; }
+}
+
+</style>
+  
+```{r setup, echo = FALSE, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, include=FALSE)
+```
+
+
+```{r libs}
+renv::install("pacman")
+library(pacman)
+pacman::p_load(
+  flexdashboard, 
+  knitr,
+  tidyverse,      # data manipulation, includes also hms
+  lubridate,      # time variables
+  janitor,        # clean_names
+  ggiraph,        # to make interactive ggplot2
+  gridExtra,      # grid.arrange function
+  dichromat,      # function colorramppalette
+  kableExtra,      # to make nice tables
+  corrplot,
+  scales,
+  ggpubr,          # scatter plot with correlations
+  RColorBrewer,
+  nlme,
+  car, # provides deltamethod
+  emmeans,
+  htmltools,
+  gt,
+  lattice,
+  mice,
+  PMCMRplus, # kruskal post-hoc test
+  futurize
+)
+```
+
+
+```{r}
+source("../4_AnalysisCode/descr_functions.R")
+source("../4_AnalysisCode/stat_functions.R")
+source("../4_AnalysisCode/stat_functions_PLA.R")
+```
+
+<!-- ########################### -->
+<!-- ## step 1/ load all data ## -->
+<!-- ########################### -->
+
+<!-- potdata -->
+
+```{r}
+potdata <- read_tsv("../3_InputData/20260527_PLA_SoW01_IO_potdata.txt") %>%
+                 clean_names()
+
+glimpse(potdata)
+dim(potdata)
+
+xtabs(~ treatment_group_name, data = potdata)
+# dummy (60) or "heat stress" (84)
+
+xtabs(~ genotype, data = potdata)
+# 6 genotypes 11C(10), 1C(10), 7A(11), 8C(11), BQ400(94!!) (=ctrl), H9(8)
+# each should be replicated 10 times
+
+xtabs(~ genotype + block_id, data = potdata)
+# where are these BQ400?
+BQ400 <- potdata %>%
+  filter(genotype == "BQ400" & treatment_group_name == "heat stress") %>%
+  select(genotype, treatment_group_name, number_pot, block_id, qr_code, rfid, ipsa_guard_pot)
+#View(BQ400)
+xtabs(~ treatment_group_name + ipsa_guard_pot, data = BQ400)
+# 24 BQ400 pots received the label heat stress for treatment_group_name instead of dummy
+
+xtabs(~ ipsa_guard_pot, data = potdata)
+# 60 exp plants, 84 guards
+xtabs(~ treatment_group_name, data = potdata)
+# some BQ400 that are guards had treatment_group_name = heat stress, while others were dummy
+
+potdata_exp <- potdata %>% filter(ipsa_guard_pot == 0)
+dim(potdata_exp)
+
+xtabs(~ genotype + block_id, data = potdata_exp)
+xtabs(~ treatment_group_name, data = potdata_exp)
+xtabs(~ ipsa_guard_pot, data = potdata_exp)
+# 0 (60),
+xtabs(~ block_id, data = potdata_exp)
+# 10 blocks (1-4 in grid 1, 5-8 in grid 2, 9-10 in grid 3)
+
+potdata_exp$grid_id <- ceiling(potdata_exp$block_id / 4)
+xtabs(~ grid_id, data = potdata_exp)
+
+# grown in C3, no container data
+
+xtabs(~ sowing_date_dd_mm_yyyy, data = potdata_exp)
+# 27-05-2026
+
+saveRDS(potdata_exp, file = "../5_Output/PLA_SoW01_potdata_exp.rds")
+```
+
+<!-- WI data: potWeightBeforeWatering,  potWeightAfterWatering, volumeAdded-->
+
+
+```{r}
+potweight <- read_delim("../3_InputData/20260527_PLA_SoW01_potweight.txt") %>% clean_names()
+
+glimpse(potweight)
+xtabs(~ variable, data = potweight)
+
+saveRDS(potweight, file = "../5_Output/PLA_SoW01_potweight.rds")
+```
+
+<!-- WI data: containerFloodingQuantity (grown in C4, no flooding data) -->
+
+<!-- WI data:: potHumidityBeforeWatering and  potHumidityAfterWatering -->
+
+<!-- measurements data: soilScoutMoisture -->
+
+<!-- measurements data: shootFreshWeight and  shootDryWeight-->
+
+
+<!-- image data from agrinc_all:\IPSA\analyses\20260527_PLA_SoW01_IO -->
+
+```{r}
+front_result <- read_tsv("../3_InputData/result_20260527_PLA_SoW01_IO_front.tsv") %>% clean_names()
+glimpse(front_result)
+
+xtabs(~ experiment, data = front_result)
+# 20260527_PLA_SoW01
+
+xtabs(~ potsize, data = front_result) # L
+xtabs(~ genotype, data = front_result)
+xtabs(~ treatment_group_name, data = front_result)
+# dummies are still in the data, probably also the extra BQ400 with no block_id
+# correct this later with layout
+
+saveRDS(front_result, file = "../5_Output/PLA_SoW01_frontresult.rds")
+```
+
+<!-- environment variables from synoptalogs -->
+
+<!-- ############################ -->
+<!-- ## step 2: explore layout ## -->
+<!-- ############################ -->
+
+
+```{r}
+potdata_exp <- readRDS(file = "../5_Output/PLA_SoW01_potdata_exp.rds")
+```
+
+```{r}
+# inform about position data
+layout <- potdata_exp %>%
+          mutate(#row = as.integer(str_split_i(container_position, "-", 1)),
+                 #container = as.integer(str_split_i(container_position, "-", 2)),
+                 sowing_date = as.Date(sowing_date_dd_mm_yyyy, format = "%d/%m/%Y")) %>%
+                 rename(treatment = treatment_group_name) %>%
+          select(number_pot, genotype, treatment, block_id, grid_id, sowing_date)
+
+glimpse(layout)
+
+xtabs(~ genotype, data = layout)
+
+xtabs(~ treatment, data = layout)
+
+# xtabs(~ row + container + treatment, data = layout)
+```
+
+
+```{r}
+saveRDS(layout, file = "../5_Output/layout.rds")
+```
+
+<!-- ########################################################################## -->
+<!-- ## step 3: check data quality image data guards and exp plants together ## -->
+<!-- ########################################################################## -->
+
+<!-- guards were not removed from analysis -->
+
+```{r}
+front_result <- readRDS(file = "../5_Output/PLA_SoW01_frontresult.rds")
+glimpse(front_result)
+
+# renaming, create date and time vars and select
+frontdata <- fn_wrangle_front(df= front_result)
+glimpse(frontdata)
+
+# number of pots:
+length(unique(frontdata$number_pot)) # 126
+
+frontdata_exp <- frontdata %>%
+  inner_join(layout, join_by(number_pot, genotype, treatment, sowing_date))
+glimpse(frontdata_exp)
+
+# number of exp pots:
+length(unique(frontdata_exp$number_pot)) # 60
+
+xtabs(~ sowing_date, data = frontdata_exp) # 2026-05-27
+
+xtabs(~ date, data = frontdata_exp)
+xtabs(~ das, data = frontdata_exp)
+# das 28 = 2026-06-24
+# das 35 = 2026-07-01
+# das 42 = 2026-07-08
+# das 47 = 2026-07-13
+# das 49 = 2026-07-15
+# das 51 = 2026-07-17
+# das 54 = 2026-07-20
+# das 58 = 2026-07-24
+# das 63 = 2026-07-29
+# das 77 = 2026-08-12
+
+# Verify with notes
+# there was no mentioning of imaging on 17/7 in notes, remove
+
+frontdata_intermed <- frontdata_exp %>%
+  filter(date != as.Date("2026-07-17"))
+```
+
+Front View Images {data-navmenu="Data wrangling"}
+===========================================================
+
+Row 1 {data-height=630}
+----------------------------------------
+
+### image data points (experimental plants only)
+
+```{r}
+dates <- data.frame(xtabs(~ sowing_date + date, data = frontdata_intermed))
+colnames(dates) <- c("sowing_date", "date", "n_images")
+
+das_dates <- dates %>%
+             mutate(das = difftime(date, sowing_date)) %>%
+             filter(n_images > 0)
+
+npots_date <- frontdata_intermed %>%
+             group_by(date) %>%
+             summarise(n_pots = n_distinct(number_pot))
+
+images <- data.frame(npots_date, das_dates) %>%
+          select(-date.1) 
+```
+
+```{r, include = TRUE}
+images_gt <- images %>% gt() %>%
+  cols_label(
+    n_pots = "nr of plants",
+    sowing_date = "sowing data",
+    n_images = "nr of images",
+    das = "days after sowing") %>% # nicer header; can use md() if you need HTML
+  cols_align(
+    columns = everything(),
+    align = "center") %>%
+  fmt_number(columns  = c(n_pots, n_images), decimals = 0) %>%# no decimals
+  tab_header(
+    title = md("**Number of images per date and plant**") #md() turns to markdown
+  ) %>%
+  tab_source_note(
+    source_note = "Images with status = ERROR will be removed from the data set"
+  ) %>%
+  opt_row_striping() %>%                # zebra stripes like kableExtra
+  tab_options(
+    table.width = pct(80), table.font.size = px(13)) %>%               # ≈ full_width = FALSE)
+  opt_table_font(
+    font = list(google_font("Merriweather Sans")))
+
+images_gt
+```
+
+
+<!-- step 2a/ filter on status=OK -->
+
+### Number of successfull images (experimental plants only)
+
+```{r, }
+status_count <- frontdata_intermed %>% count(status, name = "Frequency")
+```
+
+```{r, include = TRUE}
+status_gt <- status_count %>% gt() %>%
+  cols_label(
+    Frequency = "frequency") %>% # nicer header; can use md() if you need HTML
+  cols_align(
+    columns = c(Frequency),
+    align = "right") %>%
+  cols_align(
+    columns = c(status),
+    align = "left") %>%
+  fmt_number(columns  = c(Frequency), decimals = 0) %>%# no decimals
+  tab_header(
+    title = md("**Frequency status=OK**"), #md() turns to markdown
+    subtitle = md("(experimental plants)")
+  ) %>%
+  opt_row_striping() %>%                # zebra stripes like kableExtra
+  tab_options(
+    table.width = pct(40), table.font.size = px(13)) %>%               # ≈ full_width = FALSE)
+  opt_table_font(
+    font = list(google_font("Merriweather Sans")))
+
+status_gt
+```
+
+
+```{r}
+frontdata_OK <- frontdata_intermed %>% filter(status == "OK")
+saveRDS(frontdata_OK, file = "../5_Output/frontdata_OK.rds")
+```
+
+<!-- removals after checking descriptive plots -->
+
+```{r}
+#topdata_OK %>% filter(das  == 27 & area < 20000) %>% select(number_pot, treatment, area)
+# WW: pot 13 and 14
+# SD pot 42 and 43
+```
+
+Row 2 {data-height=630}
+----------------------------------------
+
+### Removed from data set
+
+::: {.tealbox}
+
+**Removals for statistical analyses (after inspecting descriptives plots)**
+
+<font size="3">
+<ul>
+  <li>no images were removed</li>
+</ul>
+</font>
+
+:::
+
+<br>
+
+
+
+<!-- 2c/ check ranges -->
+
+### Expected and observed value ranges (experimental plants only)
+
+```{r}
+glimpse(frontdata_OK)
+ranges_tbl <- fn_ranges_tbl(frontdata_OK)
+```
+
+```{r, include = TRUE}
+ranges_gt <- ranges_tbl %>% gt() %>%
+  cols_label(
+    lower_limit = "lower limit",
+    upper_limit = "upper limit") %>% # nicer header; can use md() if you need HTML
+  cols_align(
+    columns = c(lower_limit, upper_limit, min, max),
+    align = "right") %>%
+  cols_align(
+    columns = c(feature),
+    align = "left") %>%
+  fmt_number(columns  = c(min, max), decimals = 2) %>%# no decimals
+  tab_header(
+    title = md("**Range check**") #md() turns to markdown
+  ) %>%
+  opt_row_striping() %>%                # zebra stripes like kableExtra
+  tab_options(
+    table.width = pct(90), table.font.size = px(13)) %>%               # ≈ full_width = FALSE)
+  opt_table_font(
+    font = list(google_font("Merriweather Sans")))
+
+ranges_gt
+```
+
+
+<!-- investigate unexpected values if necessary -->
+
+ 
+
+Row 3 {data-height=500}
+----------------------------------------
+
+### Number of images at each image round (experimental plants only)
+
+```{r, include = TRUE}
+#--- 2. turn it into a gt object ----------------------------------------------
+nplants <- data.frame(xtabs(~ das, data = frontdata_OK))
+plants_tbl <- nplants %>% gt() %>%
+  cols_label(
+    das       = "days after sowing",
+    Freq  = "nr of plants") %>% # nicer header; can use md() if you need HTML
+  cols_align(
+    columns = everything(),
+    align = "center") %>%
+  fmt_number(columns  = c(das, Freq), decimals = 0) %>%# no decimals
+  tab_header(
+    title = md("**Number of plants imaged at each image round**"), #md() turns to markdown
+    subtitle = "Final data set"
+  ) %>%
+  opt_row_striping() %>%                # zebra stripes like kableExtra
+  tab_options(
+    table.width = pct(40), table.font.size = px(13)) %>%               # ≈ full_width = FALSE
+  opt_table_font(
+    font = list(google_font("Merriweather Sans")))
+
+plants_tbl
+```
+
+
+<!-- ################################### -->
+<!-- ## step 4: aggregate  front data ## -->
+<!-- ################################### -->
+
+<!-- this is tomato, symmetrical, take avg of all variables -->
+
+```{r}
+# the time stamp for the 12 images should be the same
+# for some unidentified reason, this was not the case at das 54
+# therefore - after checking that plants were imaged only once at each image date - 
+# I decided to leave out time as aggregating group var
+front_avg12 <- fn_avg12(data = frontdata_OK,
+                        quantvars=c(area, height, centroid_y, NGRDI, 
+                                    GPI, GPI_std, ExGreen_scaled, ExGreen_scaled_std, 
+                                    width, anisometry, bulkiness, eccentricity, extent, solidity, structure_factor),
+                        baselinecovariates = c(sowing_date, genotype, block_id, grid_id))
+
+dim(front_avg12) #540
+glimpse(front_avg12)
+xtabs(~das + genotype, data = front_avg12)
+```
+
+```{r}
+front_aggr  <- front_avg12
+saveRDS(front_aggr, file = "../5_Output/PLA_SoW01_frontaggr.rds")
+```
+
+
+Row 4 {data-height=500}
+----------------------------------------
+
+### Number of plants successfully imaged at each image round (experimental plants only)
+
+```{r , include=TRUE}
+nplants <- data.frame(xtabs(~ das, data = front_aggr))
+colnames(nplants) <- c("das", "n_plants")
+
+nplants_gt <- nplants %>% gt() %>%
+  cols_label(
+    das = "days after sowing",
+    n_plants = "nr of plants"
+    ) %>% # nicer header; can use md() if you need HTML
+  cols_align(
+    columns = everything(),
+    align = "center") %>%
+  fmt_number(columns  = c(n_plants), decimals = 0) %>%# no decimals
+  tab_header(
+    title = md("**Number of plants imaged at each image round**") #md() turns to markdown
+  ) %>%
+  opt_row_striping() %>%                # zebra stripes like kableExtra
+  tab_options(
+    table.width = pct(80), table.font.size = px(13)) %>%               # ≈ full_width = FALSE)
+  opt_table_font(
+    font = list(google_font("Merriweather Sans")))
+
+htmltools::div(
+  style = "height:100%; overflow-y:auto;",  # same scroll behaviour as scroll_box()
+  nplants_gt
+)
+```
+
+
+<!-- ##################################################### -->
+<!-- ## step 5: join aggregated front data with potdata ## -->
+<!-- ##################################################### -->
+
+
+```{r}
+# grab the unique experimental IDs
+exp_ids <- unique(front_aggr$number_pot)
+# 1 to 256, will be the same for large pots
+
+saveRDS(exp_ids, file = "../5_Output/exp_ids.rds")
+```
+
+
+<!-- #################### -->
+<!-- ### Descriptives ### -->
+<!-- #################### -->
+
+
+```{r child="2_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+
+<!-- #################### -->
+<!-- ### STAT ### -->
+<!-- #################### -->
+
+```{r child="3_PLA_SoW01_Stat.Rmd"}
+
+```
+
+<!-- #################### -->
+<!-- ### fruit parms ### -->
+<!-- #################### -->
+
+```{r child="5_PLA_SoW01_report_fruit.Rmd"}
+
+```
+
+
+<!-- #################### -->
+<!-- ### Methods ### -->
+<!-- #################### -->
+
+
+```{r child="6_PLA_SoW01_Methods.Rmd"}
+
+```
+
+
+<!-- #################### -->
+<!-- ### Results ### -->
+<!-- #################### -->
+
+
+
+<!-- #################### -->
+<!-- ### Features ### -->
+<!-- #################### -->
+
+```{r child= "../../../FeatureDescriptions/FeatureDescriptions_Front.Rmd"}
+
+```
+
+
+Session Info
+===========================================================
+
+Row 1 {data-height=1200}
+----------------------------------------
+
+### Session Info 
+
+```{r sessionInfo, include=TRUE}
+sessionInfo()
+```
+
+
+
+
+
+
+
+
