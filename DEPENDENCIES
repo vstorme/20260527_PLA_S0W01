@@ -1,0 +1,1 @@
+All R package dependencies are tracked and version-pinned via renv. See renv.lock for exact versions.
