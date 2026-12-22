@@ -1,0 +1,315 @@
+---
+output: html_document
+editor_options: 
+  chunk_output_type: console
+---
+
+
+
+```{r}
+front_aggr <- readRDS(file = "../5_Output/PLA_SoW01_frontaggr.rds")
+glimpse(front_aggr)
+
+xtabs(~ genotype, data = front_aggr)
+front_aggr$genotype <- factor(front_aggr$genotype, 
+                              levels = c("BQ400", "7A", "1C", "8C", "11C", "H9"))
+```
+
+Correlations {data-navmenu="Descriptives"}
+=======================================================
+
+Row 1 {data-height=1000}
+----------------------------------------
+
+### based on all experimental plants
+
+```{r cormatrix_WW, include=TRUE}
+input_cor <- front_aggr %>%
+                #filter(treatment == "WW") %>%
+                dplyr::select(-c(number_pot, das, sowing_date, genotype,  
+                                 block_id, grid_id))
+
+cormatrix <- cor(input_cor, use = "pairwise.complete.obs", method = "pearson")
+
+col <- colorRampPalette(c("#bb4444", "#ee9988", "#ffffff", "#77aadd", "#4477aa"))
+
+corrplot(cormatrix, method="shade", shade.col=NA, tl.col="black", tl.srt=45, tl.cex=0.4,
+         col=col(200), addCoef.col="black", cl.pos="n", number.cex=0.4, order="alphabet")
+```
+
+
+Front Area {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+resp_label <- "area"
+ndigits = 0
+
+spec <- list(
+  y_var     = rlang::expr(area_avg),
+  y_varname = "area",
+  y_meanplot ="area",
+  ylab      = expression(paste("area ", (mm^2)))
+)
+```
+
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+
+Front Width {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 0
+
+spec <- list(
+  y_var     = rlang::expr(width_avg),
+  y_varname = "width",
+  y_meanplot = "width",
+  ylab      = "width (mm)"
+)
+```
+
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front Height {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 0
+
+spec <- list(
+  y_var     = rlang::expr(height_avg),
+  y_varname = "height",
+  y_meanplot ="height",
+  ylab      = "height (mm)"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front Gravitational Height {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 0
+
+spec <- list(
+  y_var     = rlang::expr(centroid_y_avg),
+  y_varname = "gravitational height",
+  y_meanplot ="gravitational height",
+  ylab      = "gravitational height (mm)"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+
+Front NGRDI {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 0
+
+spec <- list(
+  y_var     = rlang::expr(NGRDI_avg),
+  y_varname = "NGRDI",
+  y_meanplot = "NGRDI",
+  ylab      = "NGRDI"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front GPI {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 1
+
+spec <- list(
+  y_var     = rlang::expr(GPI_avg),
+  y_varname = "GPI",
+  y_meanplot = "GPI",
+  ylab      = "GPI (%)"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Standard deviation of front GPI {data-navmenu="Descriptives"}
+=========================================================
+
+```{r}
+ndigits = 1
+
+spec <- list(
+  y_var     = rlang::expr(GPI_std_avg),
+  y_varname = "SD of GPI",
+  y_meanplot = "SD of GPI",
+  ylab      = "SD of GPI"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front Excess Green {data-navmenu="Descriptives"}
+================================================
+
+```{r}
+ndigits = 1
+
+spec <- list(
+  y_var     = rlang::expr(ExGreen_scaled_avg),
+  y_varname = "excess green (scaled)",
+  y_meanplot = "excess green (scaled)",
+  ylab      = "excess green (scaled)")
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Standard deviation of front Excess Green {data-navmenu="Descriptives"}
+==================================================================
+
+```{r}
+ndigits = 3
+
+spec <- list(
+  y_var     = rlang::expr(ExGreen_scaled_std_avg),
+  y_varname = "SD of excess green (scaled)",
+  y_meanplot = "SD of excess green (scaled)",
+  ylab      = "SD of excess green (scaled)"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front Anisometry {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 2
+
+spec <- list(
+  y_var     = rlang::expr(anisometry_avg),
+  y_varname = "anisometry",
+  y_meanplot = "anisometry",
+  ylab      = "anisometry"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front Bulkiness {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 2
+
+spec <- list(
+  y_var     = rlang::expr(bulkiness_avg),
+  y_varname = "bulkiness",
+  y_meanplot = "bulkiness",
+  ylab      = "bulkiness"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front Eccentricity {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 2
+
+spec <- list(
+  y_var     = rlang::expr(eccentricity_avg),
+  y_varname = "eccentricity",
+  y_meanplot = "eccentricity",
+  ylab      = "eccentricity"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front Extent {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 2
+
+spec <- list(
+  y_var     = rlang::expr(extent_avg),
+  y_varname = "extent",
+  y_meanplot = "extent",
+  ylab      = "extent"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front Solidity {data-navmenu="Descriptives"}
+==========================================
+
+```{r}
+ndigits = 2
+
+spec <- list(
+  y_var     = rlang::expr(solidity_avg),
+  y_varname = "solidity",
+  y_meanplot = "solidity",
+  ylab      = "solidity"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+Front Structure Factor {data-navmenu="Descriptives"}
+====================================================
+
+```{r}
+ndigits = 1
+
+spec <- list(
+  y_var     = rlang::expr(structure_factor_avg),
+  y_varname = "structure_factor",
+  y_meanplot = "structure factor",
+  ylab      = "structure factor"
+)
+```
+
+```{r child="2a_PLA_SoW01_Descriptives.Rmd"}
+
+```
+
+

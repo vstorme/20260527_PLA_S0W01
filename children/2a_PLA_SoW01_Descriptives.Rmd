@@ -1,0 +1,58 @@
+---
+output: html_document
+editor_options: 
+  chunk_output_type: console
+---
+
+
+<!-- Continue the descriptives for exp plants only -->
+
+Row {data-height=700}
+----------------------------------------
+
+### Boxplots of **`r resp_label`** by block and time
+
+```{r , include=TRUE, fill=TRUE}
+# ggiraphwidth = row height / screen width * nr columns = 400/1920 * 2 =~ 0.45
+fn_boxplot_blocks(args=spec)
+```
+
+
+Row {data-height=800}
+----------------------------------------
+
+### Subject line plots of **`r resp_label`**
+
+```{r , include=TRUE, fill=TRUE}
+# ggiraphwidth = row height / screen width * nr columns = 400/1920 * 2 =~ 0.45
+fn_subjectplot(df = front_aggr, args=spec)
+```
+
+Row {data-height=800}
+----------------------------------------
+
+### Group mean line plots of **`r resp_label`**
+
+```{r }
+summary <- fn_summarise_by_group(df = front_aggr, args = spec)
+```
+
+```{r , include=TRUE}
+fn_meanplot(df = summary, args=spec)
+```
+
+
+Row {data-height=600}
+----------------------------------------
+
+### Descriptive statistics of **`r resp_label`**
+
+```{r , include=TRUE}
+descr <- summary %>% 
+         select(das, genotype, n, mean, lower, upper, cv) 
+
+div(
+  style = "height:570px; overflow-y:auto;",  # same scroll behaviour as scroll_box()
+  fn_descr_gt(digits=ndigits)
+)
+```

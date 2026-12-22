@@ -1,0 +1,84 @@
+---
+output: html_document
+editor_options:
+  chunk_output_type: console
+---
+
+<!--
+Child of 3_PLA_SoW01_Stat_v3.Rmd: one page per feature.
+Needs 's' (the suffix of the feature) from the parent. Nothing is computed here: all results
+are read from the files that run_2_choose_and_infer_v3.R wrote to cfg$out_dir.
+Table and plot functions: stat_functions_PLA_v3.R (section 4) and stat_functions_v3.R.
+-->
+
+```{r, include=FALSE}
+r     <- responses %>% filter(suffix == s)
+stat  <- readRDS(file.path(cfg$out_dir, paste0("stat_",      s, ".rds")))
+emm   <- readRDS(file.path(cfg$out_dir, paste0("res_emm_",   s, ".rds")))   # all das; the table shows cfg$das_keep
+contr <- readRDS(file.path(cfg$out_dir, paste0("res_contr_", s, ".rds")))
+int   <- readRDS(file.path(cfg$out_dir, paste0("res_int_",   s, ".rds")))
+traj  <- readRDS(file.path(cfg$out_dir, paste0("res_traj_",  s, ".rds")))
+```
+
+Row {data-height=800}
+---------------------------------
+
+### **`r r$label`**: type III tests of fixed effects
+
+```{r, include=TRUE}
+htmltools::div(
+  style = "height:100%; overflow-y:auto;",  # same scroll behaviour as scroll_box()
+  fn_type3_tbl(stat$type3, stat)
+)
+```
+
+### Estimated marginal means of **`r r$label`** `r r$units`
+
+```{r, include=TRUE}
+htmltools::div(
+  style = "height:100%; overflow-y:auto;", 
+  fn_tbl_emm(emm, r$ndigits, stat$df_method)
+)
+```
+
+Row {data-height=720}
+---------------------------------
+
+### Estimated genotype effects on **`r r$label`**
+
+```{r, include=TRUE}
+htmltools::div(
+  style = "height:100%; overflow-y:auto;", 
+  fn_tbl_contr(contr, r$ndigits, stat$df_method)
+)
+```
+
+### Visual representation
+
+```{r, include=TRUE, fig.width = 6, fig.height = 4}
+fn_plot_contr(contr)
+```
+
+Row {data-height=620}
+---------------------------------
+
+### **`r r$label`** : Detailed estimated trajectory during heat stress in graphics
+
+```{r, include=TRUE, fig.width = 6, fig.height = 4}
+fn_plot_traj(traj, annotation = my_annotation)   # my_annotation: descr_functions.R
+```
+
+### **`r r$label`** : Estimated interaction effect during heat stress in numbers
+
+```{r, include=TRUE}
+htmltools::div(
+  style = "height:100%; overflow-y:auto;", 
+  fn_tbl_int(int, r$ndigits, stat$df_method)
+)
+```
+
+### **`r r$label`** : Estimated interaction effect during heat stress in graphics
+
+```{r, include=TRUE, fig.width = 5, fig.height = 4}
+fn_plot_int(int)
+```

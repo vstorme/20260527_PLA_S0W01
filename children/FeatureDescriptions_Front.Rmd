@@ -1,0 +1,83 @@
+---
+output: html_document
+editor_options: 
+  chunk_output_type: console
+---
+
+
+Front View Features {data-navmenu="Feature Descriptions"}
+===========================================================
+
+Row 1 {data-height=200}
+-----------------------------
+
+### Camera
+
+::: {.tealbox}
+
+An RGB camera is used to image the front of the plant as it rotates. Twelve images are taken with a 30° axial rotation of the plant between each image. For all features, the average is calculated from the 12 images. All features are derived from a segmented plant.  
+
+Below is a description of each feature:  
+
+:::
+
+<br>
+
+Row  {data-height=1500}
+----------------------------------------
+
+### Front View Shape Features
+
+::: {.tealbox}
+
+* **area**
+    + the average derived area of the 12 images expressed in square mm. 
+* **width**
+    + the average derived maximum width of the 12 images expressed in mm. The maximum width that can be detected is limited by the field of view of the camera and is currently 1860 mm.
+* **height**
+    + the average derived maximum vertical height found in each of the 12 images and expressed in mm. The maximum height that can be detected is limited by the field of view of the camera and is currently 1840 mm.
+* **gravitational height**
+    + the average derived maximum gravitational height (height of the center of mass) found in each of the 12 images and expressed in mm. The maximum height that can be detected is limited by the field of view of the camera and is currently 1840 mm.    
+* **anisometry**
+    + the average of the anisometry values of the 12 images. Anisometry is defined as $R_a/R_b$ with $R_a$ the semi-major axis length of the ellipse drawn around the plant and $R_b$ the semi-minor axis length of the ellipse. The range is between 1 and infinity with 1 indicating a round silhouette and large values indicating an elongated silhouette.
+* **bulkiness**
+    + the average of the bulkiness values of the 12 images. Bulkiness is defined as $\pi R_a R_b/Area$. Bulkiness compares the fitted ellipse area to the true region area. Values are between 1 and infinity. Small values indicate that the region fits its fitted ellipse very well.
+* **eccentricity**
+    + the average of the eccentricity values of the 12 images. Eccentricity is defined as $\sqrt{1-(R_b/R_a)^2}$. The eccentricity is bounded between 0 and 1, 0 indicating a circular shape and 1 indicating an elongated shape. The relationship between anisometry and eccentricity is give by $\sqrt{1-1/anisometry^2}$. It is less discriminative than anisometry in already elongated shapes but it has the advantage that it is bounded between 0 and 1.
+* **extent**
+    + the average of the extent values of the 12 images. It is defined as the ratio of the area in pixels of the segmented region to the area in pixels of the bounding box of the image. The extent is bounded between 0 and 1. Values close to 1 indicate a compact plant. Lower values indicate more empty spaces in the bounding box.
+* **solidity**
+    + the average of the solidity values of the 12 images. It is defined as the ratio of the area in pixels of the segmented region to the area in pixels of the convex hull of the image. The solidity is also bounded between 0 and 1. Values close to 0 indicate many gaps, a star-like outline, caused by separated leaves.
+* **structure factor**
+    + the average of the structure-factor values of the 12 images. It is defined as the product of anisometry and bulkiness minus 1 ($=\pi R_a^2/Area - 1$). It combines elongation and sparsiness. Values are $\ge 0$ with small values indicating less elongation and a compact plant.
+
+A schematic overview of the anisometry (in this context equal to ellipse based aspect ratio), extent and solidity is given below. (image taken from https://doi.org/10.1105/tpc.20.00318)  
+
+```{r , include=TRUE, fig.width = 4, fig.align = "center"}
+knitr::include_graphics("../../../FeatureDescriptions/shape_features.png")
+```
+
+:::
+
+<br>
+
+Row {data-height=600}
+----------------------------------------
+
+### Front View Spectral Features
+
+::: {.tealbox}
+
+* **GPI**
+    + the average Green Percentage Index of the 12 images. It is calculated as $100*G/(R+G+B)$, where $G$, $R$ and $B$ are the Green, Red and Blue Channels of the RGB image. The computation is done over each individual plant pixel and averaged over the total number of pixels of the plant in the image. Higher values indicate healthier plants with higher chlorophyll content.
+* **SD of GPI**
+    + since the GPI computation is done over each individual plant pixel and averaged over the total number of pixels of the plant, also a standard deviation (SD) of GPI can be calculated and used as a feature. This SD is then again averaged over the 12 images.
+* **NGRDI**
+    + the average derived Normalised Green Red Difference Index of the 12 images. The NGRDI is calculated as $(G-R)/(G+R)$. The range is between -1 and +1.
+* **excess green**
+    + the average excess green (scaled) of the 12 images. It is defined as $(2G-R-B)/(G+R+B$. Just as GPI, the computation is done over each individual plant pixel and averaged over the total number of pixels of the plant in the image. The theoretical possible range is from -1 to 2, where 2 indicates maximally green, 0 equal amounts of read, green and blue and when red and/or blue dominate over green, the value becomes negative. It is illumination invariant.
+* **SD of excess green**
+    + the SD of excess green (scaled), averaged over the 12 images.
+    
+:::    
+

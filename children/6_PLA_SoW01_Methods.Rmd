@@ -1,0 +1,83 @@
+---
+output: html_document
+editor_options: 
+  chunk_output_type: console
+---
+
+
+Methods
+===========================================================
+
+Row 1 {data-height=250}
+----------------------------------------
+
+### Design
+
+::: {.tealbox}
+
+**Design**
+
+<font size="3">
+Six different tomato genotypes were subjected to heat stress. Of each genotype, 10 replicates were organised according to a randomised complete block design. Due to some ungerminated seeds, the block design was unbalanced. The experiment was surrounded by border plants to avoid side effects.
+</font>
+
+:::
+
+Row 2 {data-height=200}
+----------------------------------------
+
+### Data preprocessing
+
+::: {.tealbox}
+
+<font size="3">
+Only data derived from images that got an OK label from the image segmentation were included in the analysis. The data from the 12 images per plant and timepoint were aggregated prior to descriptive and statistical analysis.
+</font>
+
+:::
+
+
+Row 3 {data-height=900}
+----------------------------------------
+
+### Statistical methods
+
+::: {.tealbox}
+
+<font size="3">
+
+**Data Analysis Image Data**
+
+A linear mixed model for repeated measures was fitted using the same residual (R-side) correlation structure. Specifically, we fitted the outcome with a continuous heterogeneous first-order autoregressive structure to model within-plant serial correlation. The fixed-effects structure included genotype and time (defined as days after sowing (das) as a categorical factor and their interaction. The random-effects structure followed the design: a random intercept for grid and a random intercept for block. Denominator degrees of freedom for the fixed effects were calculated with the Satterthwaite method. For models fitted with nlme, the approximate Satterthwaite method implemented in emmeans was used. 
+<br>
+The random-effects structure was selected separately for each outcome by a sequential top-down procedure. The starting model contained random intercepts for grid and for block nested within grid. In the next step the grid effect was removed, and in the final step all random effects were removed (generalized least squares). At each step, the simpler model was compared with the current model by a likelihood ratio test, and the simpler model was retained when p ≥ 0.05. In addition, we checked whether the random-effect variances of the current model could be estimated reliably. If they could not, the approximate covariance matrix of the variance parameters was not positive definite, so Satterthwaite degrees of freedom could not be obtained, and the simpler model was taken even if the likelihood ratio test was significant. The procedure then stopped at that simpler model, unless its random-effect variances could not be estimated either.
+<br>
+The objective was to estimate genotype differences compared to the control genotype *BQ400* at two time points during the heat stress and at one time point after the heat stress as well as a different response over time during heat stress compared to *BQ400*. Contrasts were evaluated using Wald tests. Inference for these contrasts was obtained from the fitted model. Models were fitted by restricted maximum likelihood (REML) using the lme() or gls() function from the R/nlme package. Effect sizes were expressed as % increase or decrease versus BQ400.
+<br>
+Multiplicity was controlled using the multivariate t (mvt) adjustment, which uses the joint multivariate t distribution of the estimates, accounting for the correlation among the contrasts. Adjusted p-values and simultaneous 95% confidence intervals are reported, with the family-wise error rate set at 0.05.
+<br>
+
+
+</font>
+
+:::
+
+<br>
+
+::: {.tealbox}
+
+<font size="3">
+
+**Data Analysis Fruit parameters**
+
+Fruit parameters were analysed with the non-parametric Kruskal-Wallis test. Post-hoc comparisons were done with the Dunn test available in the R/PMCMRplus library. 
+<br>
+</font>
+
+:::
+
+
+
+
+
+

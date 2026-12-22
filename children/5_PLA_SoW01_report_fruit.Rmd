@@ -1,0 +1,772 @@
+---
+output: html_document
+editor_options: 
+  chunk_output_type: console
+---
+
+
+<!-- ########################### -->
+<!-- ## step 1/ load layout   ## -->
+<!-- ########################### -->
+
+
+```{r}
+layout <- readRDS(file = "../5_Output/layout.rds")
+dim(layout)
+glimpse(layout)
+
+xtabs(~ grid_id + block_id, data = layout)
+
+exp_ids <- readRDS(file = "../5_Output/exp_ids.rds")
+length(exp_ids)
+```
+
+
+<!-- ########################### -->
+<!-- ## step 2/ load all data ## -->
+<!-- ########################### -->
+
+<!-- manual measurements -->
+
+```{r}
+manualdata <- read_tsv("../3_InputData/20260527_PLA_SoW01_IO_manual.txt") %>%
+                 clean_names() %>%
+                 select(-x1) %>%
+                 rename(number_pot = pot) %>%
+                 mutate(das = difftime(date, as.Date("2026-05-27"), units = "days"))
+#View(manualdata)
+glimpse(manualdata)
+
+xtabs(~ variable, data = manualdata)
+
+xtabs(~ genotype, data = manualdata)
+# 6 genotypes 11C(10), 1C(10), 7A(11), 8C(11), BQ400(94!!) (=ctrl), H9(8)
+
+xtabs(~ treatment, data = manualdata)
+
+print(manualdata %>% filter(number_pot == 4), n=100)
+```
+
+<!-- Nmbr_ -->
+
+```{r}
+df_N_fruit <- manualdata %>%
+  filter(str_starts(variable, "Nmbr") | str_starts(variable, "Numbr"))
+
+xtabs(~ variable, data = df_N_fruit)
+
+glimpse(df_N_fruit)
+
+# presence of zero values?
+df_N_fruit %>% filter(variable == 0) #none
+
+# verify pots 42, 43, 48 (no weight data for all 3, no number for pot 42)
+df_N_fruit %>% filter(number_pot == 42) # no data
+df_N_fruit %>% filter(number_pot == 43) # value = 0
+df_N_fruit %>% filter(number_pot == 48) # value = 0
+```
+
+```{r}
+# 1/ total number of fruit 
+df_N_total <- df_N_fruit %>%
+  group_by(number_pot, genotype) %>%
+  summarise(N_total = if (all(is.na(value))) NA_real_ else sum(value, na.rm = TRUE),
+            .groups = "drop") %>%
+  # keep all the experimental pots, whether it is NA or 0
+  right_join(layout, join_by(number_pot, genotype))
+
+# View(df_N_total)
+
+df_N_total %>% filter(N_total == 0) # pot 43 and pot 48
+df_N_total %>% filter(is.na(N_total)) # pot 42 (must be zero, Bart checked in images)
+
+lattice::histogram(~ N_total | genotype, data = df_N_total)
+
+# 2/ % good
+xtabs(~ variable, data = df_N_fruit)
+
+df_N_good <- df_N_fruit %>%
+  filter(str_starts(variable, "Nmbr_GoodFruit"))  %>%
+  group_by(number_pot, genotype) %>%
+  summarise(N_good = if (all(is.na(value))) NA_real_ else sum(value, na.rm = TRUE),
+            .groups = "drop") %>%
+  # keep all the experimental pots, whether it is NA or 0
+  right_join(layout, join_by(number_pot, genotype))
+
+print(df_N_good %>% filter(N_good == 0), n=60) # 43, 18, 54
+print(df_N_good %>% filter(is.na(N_good)), n=60) # 12, 18, 28, 42
+
+
+# 3/ % cracking
+xtabs(~ variable, data = df_N_fruit)
+
+df_N_cracked <- df_N_fruit %>%
+  filter(str_starts(variable, "Numbr_CrackedFruit"))  %>%
+  group_by(number_pot, genotype) %>%
+  summarise(N_cracked = if (all(is.na(value))) NA_real_ else sum(value, na.rm = TRUE),
+            .groups = "drop") %>%
+  # keep all the experimental pots, whether it is NA or 0
+  right_join(layout, join_by(number_pot, genotype))
+
+print(df_N_cracked %>% filter(N_cracked == 0), n=60) # pot 50 and 108
+print(df_N_cracked %>% filter(is.na(N_cracked)), n=60) # 28 NAs, among which 42, 43 and 48
+
+# 4/ % blossom end rot ie nose rot
+xtabs(~ variable, data = df_N_fruit)
+
+df_N_noserot <- df_N_fruit %>%
+  filter(str_starts(variable, "Numbr_NoseRotFruit"))  %>%
+  group_by(number_pot, genotype) %>%
+  summarise(N_noserot = if (all(is.na(value))) NA_real_ else sum(value, na.rm = TRUE),
+            .groups = "drop") %>%
+  # keep all the experimental pots, whether it is NA or 0
+  right_join(layout, join_by(number_pot, genotype))
+
+print(df_N_noserot %>% filter(N_noserot == 0), n=60) # pot 50
+print(df_N_noserot %>% filter(is.na(N_noserot)), n=60) # 6 NAs, oa 42, 43 en 48
+
+# join the 3 parms and calculate %
+# all NAs should be zero (Bart checked pot 42, no tomatoes)
+df_N_total_imputed <- df_N_total %>%
+  full_join(df_N_good,    join_by(number_pot, genotype, treatment, block_id, grid_id, sowing_date)) %>%
+  full_join(df_N_cracked, join_by(number_pot, genotype, treatment, block_id, grid_id, sowing_date)) %>%
+  full_join(df_N_noserot, join_by(number_pot, genotype, treatment, block_id, grid_id, sowing_date)) %>%
+  mutate(across(where(is.numeric) & !number_pot, ~ replace_na(.x, 0)))
+
+df_N_fruits <- df_N_total_imputed %>%
+  mutate(perc_good = N_good/N_total * 100,
+         perc_cracked = N_cracked/N_total * 100,
+         perc_noserot = N_noserot/N_total * 100)
+
+saveRDS(df_N_fruits, file = "../5_Output/N_fruits.rds")
+```
+
+<!-- Weight_ -->
+
+```{r}
+df_W_fruit <- manualdata %>%
+  filter(str_starts(variable, "Weight"))
+
+xtabs(~ variable, data = df_W_fruit)
+
+# presence of zero values?
+df_W_fruit %>% filter(variable == 0) #none
+
+# noticed with dotplots:
+# outlier for H9, for now, remove obs
+df_W_fruit %>% filter(genotype == "H9")
+print(df_W_fruit %>% filter(value > 2000), n=100)
+
+df_W_fruit_corr <- df_W_fruit %>%
+ mutate(value = if_else(value == 2596, 259, value))
+# replace: if value == 2596 replace with 259 (digit 6 was typo, verified by Bart)
+print(df_W_fruit_corr %>% filter(value > 2000), n=100)
+```
+
+
+```{r}
+# 1/ total fruit weight
+df_W_total <- df_W_fruit_corr %>%
+  group_by(number_pot, genotype) %>%
+    summarise(W_total = sum(value, na.rm=TRUE),
+              .groups = "drop") %>%
+  right_join(layout, join_by(number_pot, genotype))
+
+glimpse(df_W_total)
+lattice::histogram(~ W_total | genotype, data = df_W_total, nint = 20)
+
+print(df_W_total %>% filter(W_total == 0), n=60) # 0
+print(df_W_total %>% filter(is.na(W_total)), n=60) # 42, 43 en 48
+
+# replace NA with 0;
+df_W_total_imputed <- df_W_total %>%
+  mutate(across(where(is.numeric) & !number_pot, ~ replace_na(.x, 0)))
+
+saveRDS(df_W_total_imputed, file = "../5_Output/W_total.rds")
+```
+
+<!-- FlowersTruss -->
+
+```{r}
+df_N_flowers <- manualdata %>%
+  filter(str_starts(variable, "FlowersTruss") & date == "2026-08-14") 
+
+# presence of zero values?
+df_N_flowers %>% filter(variable == 0) #none
+
+# sum by plant
+df_N_flowers <- manualdata %>%
+  filter(str_starts(variable, "FlowersTruss") & date == "2026-08-14") %>%
+  group_by(number_pot, genotype) %>%
+    summarise(N_flowers = sum(value, na.rm=TRUE),
+              .groups = "drop") %>%
+  right_join(layout, join_by(number_pot, genotype))
+
+print(df_N_flowers %>% filter(N_flowers == 0), n=60) # 48
+print(df_N_flowers %>% filter(is.na(N_flowers)), n=60) # none
+```
+
+
+```{r}
+# combine numbers and weight, measured for all 60 plants
+yield_intermed <- df_W_total_imputed %>%
+  full_join(df_N_fruits, join_by(number_pot, genotype, treatment, block_id, grid_id, sowing_date)) %>%
+  full_join(df_N_flowers, join_by(number_pot, genotype, treatment, block_id, grid_id, sowing_date )) %>%
+  mutate(perc_fruitset = N_total/N_flowers * 100)
+
+# verify min and max fruitsetRatio
+range(yield_intermed$perc_fruitset, na.rm=TRUE)
+yield_intermed %>% filter(perc_fruitset > 100)
+  
+#View(yield_intermed)
+# all NA should have been 0, fruitset ratio can be max 1
+yield <- yield_intermed %>%
+         mutate(perc_fruitset = pmin(perc_fruitset, 100))
+
+# missing data pattern
+mice::md.pattern(yield)
+# rows with an NA
+yield %>%
+  filter(if_any(everything(), is.na)) %>%
+  print(n = Inf, width = Inf)
+# perc_good, cracked and noserot NA when N_total = 0, then W_total = 0 (pot 42, 43, 48)
+# perc_fruitset = 0 when there were flowers but no fruits (pot 42 and 43)
+# perc_fruitset = NA when there were no flowers (pot 48)
+
+saveRDS(yield, file = "../5_Output/yield.rds")
+```
+
+<!-- BrixValue_ -->
+
+
+```{r}
+df_BrixValue <- manualdata %>%
+  filter(str_starts(variable, "BrixValue")) 
+
+# presence of zero values?
+df_BrixValue %>% filter(variable == 0) #none
+
+# average of 3 tomatoes per plant
+df_BrixValue <- manualdata %>%
+  filter(str_starts(variable, "BrixValue")) %>%
+  group_by(number_pot, genotype) %>%
+    summarise(BrixValue = mean(value, na.rm=TRUE),
+              .groups = "drop")  %>%
+  right_join(layout, join_by(number_pot, genotype))
+
+# test for missing pots
+print(df_BrixValue %>% filter(BrixValue == 0), n=60) # 0
+print(df_BrixValue %>% filter(is.na(BrixValue)), n=60) # 36 NAs
+
+# nonmissing values by genotype
+df_BrixValue %>%
+  group_by(genotype) %>%
+  summarise(N = sum(!is.na(BrixValue)))
+
+saveRDS(df_BrixValue, file = "../5_Output/BrixValue.rds")
+```
+
+
+
+<!-- DurationInColdStorage_ -->
+
+<!-- DurationInStorage_ -->
+
+
+<!-- FruitDiameter_ -->
+
+```{r}
+df_FruitDiameter <- manualdata %>%
+  filter(str_starts(variable, "FruitDiameter")) 
+
+# presence of zero values?
+df_FruitDiameter %>% filter(variable == 0) #none
+
+# average of 3 tomatoes by plant
+df_FruitDiameter <- manualdata %>%
+  filter(str_starts(variable, "FruitDiameter")) %>%
+  group_by(number_pot, genotype) %>%
+    summarise(FruitDiameter = mean(value, na.rm=TRUE),
+              .groups = "drop") %>%
+  right_join(layout, join_by(number_pot, genotype))
+
+# test for missing pots
+print(df_FruitDiameter %>% filter(FruitDiameter == 0), n=60) # 0
+print(df_FruitDiameter %>% filter(is.na(FruitDiameter)), n=60) # 36 NAs
+
+# nonmissing values by genotype
+df_FruitDiameter %>%
+  group_by(genotype) %>%
+  summarise(N = sum(!is.na(FruitDiameter)))
+
+saveRDS(df_FruitDiameter, file = "../5_Output/FruitDiameter.rds")
+```
+
+
+<!-- FruitLength_ -->
+
+```{r}
+df_FruitLength <- manualdata %>%
+  filter(str_starts(variable, "FruitLength")) 
+
+# presence of zero values?
+df_FruitLength %>% filter(variable == 0) #none
+
+# average of 3 tomatoes by plant
+df_FruitLength <- manualdata %>%
+  filter(str_starts(variable, "FruitLength")) %>%
+  group_by(number_pot, genotype) %>%
+    summarise(FruitLength = mean(value, na.rm=TRUE),
+              .groups = "drop") %>%
+  right_join(layout, join_by(number_pot, genotype))
+
+# test for missing pots
+print(df_FruitLength %>% filter(FruitLength == 0), n=60) # 0
+print(df_FruitLength %>% filter(is.na(FruitLength)), n=60) # 36 NAs
+
+# nonmissing values by genotype
+df_FruitLength %>%
+  group_by(genotype) %>%
+  summarise(N = sum(!is.na(FruitLength)))
+
+saveRDS(df_FruitLength, file = "../5_Output/FruitLength.rds")
+```
+
+<!-- FruitsTruss -->
+
+<!-- SeedCount_ -->
+
+```{r}
+df_SeedCount <- manualdata %>%
+  filter(str_starts(variable, "SeedCount"))
+
+# presence of zero values?
+df_SeedCount %>% filter(variable == 0) #none
+
+# sum of 5 tomatoes by plant (in case of 4 reps, counts were already added)
+df_SeedCount <- manualdata %>%
+  filter(str_starts(variable, "SeedCount")) %>%
+  group_by(number_pot, genotype) %>%
+    summarise(SeedCount = (sum(value, na.rm=TRUE) ),
+              .groups = "drop") %>%
+  right_join(layout, join_by(number_pot, genotype))
+
+# test for missing pots
+print(df_SeedCount %>% filter(SeedCount == 0), n=60) # 15
+print(df_SeedCount %>% filter(is.na(SeedCount)), n=60) # 36 NAs
+
+# nonmissing values by genotype
+df_SeedCount %>%
+  group_by(genotype) %>%
+  summarise(N = sum(!is.na(SeedCount)))
+
+saveRDS(df_SeedCount, file = "../5_Output/SeedCount.rds")
+```
+
+
+<!-- SoftnessAfterStorage_ -->
+
+```{r}
+df_SoftnessAfter <- manualdata %>%
+  filter(str_starts(variable, "SoftnessAfterStorage"))
+
+# presence of zero values?
+df_SoftnessAfter %>% filter(variable == 0) #none
+  
+# average of 3 tomatoes by plant
+df_SoftnessAfter <- manualdata %>%
+  filter(str_starts(variable, "SoftnessAfterStorage")) %>%
+  group_by(number_pot, genotype) %>%
+    summarise(SoftnessAfter = mean(value, na.rm=TRUE),
+              .groups = "drop") %>%
+  right_join(layout, join_by(number_pot, genotype))
+
+# test for missing pots
+print(df_SoftnessAfter %>% filter(SoftnessAfter == 0), n=60) # 15
+print(df_SoftnessAfter %>% filter(is.na(SoftnessAfter)), n=60) # 36 NAs
+
+# nonmissing values by genotype
+df_SoftnessAfter %>%
+  group_by(genotype) %>%
+  summarise(N = sum(!is.na(SoftnessAfter)))
+
+saveRDS(df_SoftnessAfter, file = "../5_Output/SoftnessAfter.rds")
+```
+
+```{r}
+# combine all parms
+df_fruitparms <- list(yield, 
+                      df_BrixValue, 
+                      df_FruitDiameter, 
+                      df_FruitLength, 
+                      df_SeedCount, 
+                      df_SoftnessAfter) %>%
+  reduce(full_join, by = join_by(number_pot, genotype, treatment, block_id, grid_id, sowing_date)) %>%
+  mutate(genotype = factor(genotype, levels = c("BQ400" , "7A", "1C", "8C", "11C", "H9")))
+
+glimpse(df_fruitparms)
+levels(df_fruitparms$genotype)
+
+saveRDS(df_fruitparms, file = "../5_Output/fruitparms.rds")
+```
+
+
+<!-- SoftnessPriorStorage_ -->
+
+<!-- ################################### -->
+<!-- ## Descriptive plots and KW test ## -->
+<!-- ################################### -->
+
+Results Fruit Parameters
+=======================================================
+
+```{r}
+df_fruitparms <- readRDS(file = "../5_Output/fruitparms.rds")
+```
+
+```{r}
+fruitparms_medians <- df_fruitparms %>%
+  select(-number_pot, -treatment, -block_id, -grid_id, -sowing_date) %>%
+  group_by(genotype) %>%
+  summarise(across(where(is.numeric),
+                   list(mean = ~ mean(.x, na.rm = TRUE),
+                        median = ~ median(.x, na.rm = TRUE))),
+            .groups = "drop")
+```
+
+Row 1 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "total number of fruits"
+y_var <- rlang::expr(N_total)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=1)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 0)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 0, res_kw$p_KW)
+```
+
+
+Row 2 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "% good fruit"
+y_var <- rlang::expr(perc_good)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=1)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 0)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 0, res_kw$p_KW)
+```
+
+
+
+Row 3 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "% cracked fruit"
+y_var <- rlang::expr(perc_cracked)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=1)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 0)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 0, res_kw$p_KW)
+```
+
+
+Row 4 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "% blossom end rot"
+y_var <- rlang::expr(perc_noserot)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=1)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 0)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 0, res_kw$p_KW)
+```
+
+
+Row 5 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "total fresh weight (g)"
+y_var <- rlang::expr(W_total)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=3)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 0)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 0, res_kw$p_KW)
+```
+
+
+
+Row 6 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "% fruit set"
+y_var <- rlang::expr(perc_fruitset)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=1)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 0)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 0, res_kw$p_KW)
+```
+
+
+Row 7 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "average brixvalue"
+y_var <- rlang::expr(BrixValue)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=0.05)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 2)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 2, res_kw$p_KW)
+```
+
+
+Row 8 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "average fruit diameter (mm)"
+y_var <- rlang::expr(FruitDiameter)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=0.3)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 0)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 0, res_kw$p_KW)
+```
+
+
+Row 9 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "average fruit length (mm)"
+y_var <- rlang::expr(FruitLength)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=0.3)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 0)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 0, res_kw$p_KW)
+```
+
+
+
+Row 10 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "softness after storage"
+y_var <- rlang::expr(SoftnessAfter)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize = 0.03)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 2)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 2, res_kw$p_KW)
+```
+
+
+Row 9 {data-height=450}
+----------------------------------------
+
+```{r}
+resp_label <- "seed count"
+y_var <- rlang::expr(SeedCount)
+```
+
+
+### Dotplot **`r resp_label`**
+
+```{r , include=TRUE}
+fn_dotplot(data = df_fruitparms, !!y_var, resp_label, dotsize=1.5)
+```
+
+### Descriptive statistics **`r resp_label`**
+
+```{r, include=TRUE}
+result <- fn_descr_fruit(df_fruitparms, !!y_var)
+fn_tbl_fruit(result, digits = 0)
+```
+
+### Kruskal-Wallis test **`r resp_label`**
+
+```{r, include=TRUE}
+res_kw <- fn_kw_test(df_fruitparms, !!y_var)
+fn_tbl_kw(res_kw$table, digits = 0, res_kw$p_KW)
+```
+
+
+
+
+

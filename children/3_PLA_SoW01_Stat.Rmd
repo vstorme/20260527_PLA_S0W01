@@ -1,0 +1,237 @@
+---
+output: html_document
+editor_options: 
+  chunk_output_type: console
+---
+
+<!--
+Statistics pages of the dashboard (v3). Nothing is fitted or computed here: everything is
+read from the files written by run_1_fit_candidates.R and run_2_choose_and_infer_v3.R.
+Each feature page sets 's' (the suffix in config_v3.R) and includes the child
+4_PLA_SoW01_Stat_posthoc_v3.Rmd.
+Needs from the main dashboard: gt, descr_functions.R (my_annotation, fn_plot_results).
+-->
+
+```{r, include=FALSE}
+source("../4_AnalysisCode/config.R")
+source("../4_AnalysisCode/descr_functions.R")
+source("../4_AnalysisCode/stat_functions.R")    # generic functions
+source("../4_AnalysisCode/stat_functions_PLA.R")   # post hoc and report functions of this project
+```
+
+
+Front Area {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "area"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Width {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "width"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Height {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "height"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Gravitational Height {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "Gheight"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Anisometry {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "anisometry"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Bulkiness {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "bulkiness"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Eccentricity {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "eccentricity"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Extent {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "extent"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Solidity {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "solidity"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Structure Factor {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "SF"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front GPI {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "GPI"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Standard Deviation of Front GPI {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "sdGPI"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front Scaled Excess Green {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "ExG"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Standard Deviation of Front Scaled Excess Green {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "sdExG"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+Front NGRDI {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+s <- "NGRDI"
+```
+
+```{r child="4_PLA_SoW01_Stat_posthoc.Rmd"}
+
+```
+
+
+Summary {data-navmenu="Statistics"}
+===============================================
+
+```{r, include=FALSE}
+# all features, all contrasts vs BQ400 (written by run_2_choose_and_infer_v3.R):
+# das, feature, suffix, contrast, pct_ctrl, p.value
+res_summary <- readRDS(file.path(cfg$out_dir, "res_summary.rds"))
+```
+
+Row {data-height=700}
+---------------------------------
+
+### Summary stat results 7A vs BQ400 (text in tiles are p-values)
+
+```{r, include=TRUE, fig.height = 9, fig.width = 9}
+fn_plot_results(filter(res_summary, contrast == "7A - BQ400"), "7A vs BQ400")
+```
+
+### Summary stat results 1C vs BQ400
+
+```{r, include=TRUE, fig.height = 9, fig.width = 9}
+fn_plot_results(filter(res_summary, contrast == "1C - BQ400"), "1C vs BQ400")
+```
+
+Row {data-height=700}
+---------------------------------
+
+### Summary stat results 8C vs BQ400
+
+```{r, include=TRUE, fig.height = 9, fig.width = 9}
+fn_plot_results(filter(res_summary, contrast == "8C - BQ400"), "8C vs BQ400")
+```
+
+### Summary stat results 11C vs BQ400
+
+```{r, include=TRUE, fig.height = 9, fig.width = 9}
+fn_plot_results(filter(res_summary, contrast == "11C - BQ400"), "11C vs BQ400")
+```
+
+Row {data-height=700}
+---------------------------------
+
+### Summary stat results H9 vs BQ400
+
+```{r, include=TRUE, fig.height = 9, fig.width = 9}
+fn_plot_results(filter(res_summary, contrast == "H9 - BQ400"), "H9 vs BQ400")
+```
+
+
