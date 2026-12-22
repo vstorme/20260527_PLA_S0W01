@@ -26,7 +26,8 @@ To reproduce the report:
    ``` r
    renv::restore()
    ```
-3. Open and knit the ....Rmd  file to generate the HTML report. User defined functions can be found in the R file in the folder scripts
+3. run the code run_1_fit_candidates.R and run_2_choose_and_infer.R
+4. Open and knit the ....Rmd  file to generate the HTML report. User defined functions can be found in the R file in the folder scripts
 
 ## Author
 Veronique Storme  
